@@ -1,1 +1,501 @@
-//codice completo
+
+#include <WiFi.h>
+#include <WebServer.h>
+#include <OneWire.h>
+#include <DallasTemperature.h>
+#include <time.h>
+
+// ========================================
+// CONFIGURAZIONE WIFI
+// ========================================
+
+const char* ssid = "Galaxy A23 5G 751F";
+const char* password = "matteo.10";
+
+// ========================================
+// CONFIGURAZIONE PIN
+// ========================================
+
+#define ONE_WIRE_BUS 4
+#define LED_PIN 2
+
+// ========================================
+// CONFIGURAZIONE SENSORE DS18B20
+// ========================================
+
+OneWire oneWire(ONE_WIRE_BUS);
+DallasTemperature sensors(&oneWire);
+
+// ========================================
+// SERVER WEB
+// ========================================
+
+WebServer server(80);
+
+bool serverAvviato = false;
+
+// ========================================
+// VARIABILI GLOBALI
+// ========================================
+
+float temperatura = NAN;
+
+String dataOra = "In attesa di sincronizzazione NTP";
+
+bool wifiConnesso = false;
+bool ntpSincronizzato = false;
+bool sensoreConnesso = false;
+
+unsigned long ultimoAggiornamento = 0;
+unsigned long ultimoTentativoWiFi = 0;
+
+const unsigned long INTERVALLO = 5000;
+const unsigned long RICONNESSIONE = 10000;
+
+// ========================================
+// CONFIGURAZIONE NTP
+// ========================================
+
+const char* ntpServer = "pool.ntp.org";
+
+// Fuso orario italiano con ora legale automatica
+const char* timezone = "CET-1CEST,M3.5.0,M10.5.0/3";
+
+// ========================================
+// PAGINA WEB HTML
+// ========================================
+
+const char paginaHTML[] PROGMEM = R"rawliteral(
+
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Monitor Temperatura ESP32</title>
+
+<style>
+
+body {
+    font-family: Arial, sans-serif;
+    background: #eef2f7;
+    text-align: center;
+    margin: 0;
+    padding: 20px;
+}
+
+.container {
+    max-width: 450px;
+    margin: 50px auto;
+    background: white;
+    padding: 30px;
+    border-radius: 15px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.12);
+}
+
+h1 {
+    color: #263b59;
+}
+
+.temperatura {
+    font-size: 55px;
+    font-weight: bold;
+    color: #007bff;
+    margin: 25px 0;
+}
+
+.info {
+    font-size: 17px;
+    margin: 15px;
+    color: #444;
+}
+
+.stato {
+    padding: 12px;
+    border-radius: 8px;
+    font-weight: bold;
+}
+
+.ok {
+    background: #d4edda;
+    color: #155724;
+}
+
+.errore {
+    background: #f8d7da;
+    color: #721c24;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>Monitor Temperatura</h1>
+
+<p>Temperatura rilevata dal DS18B20</p>
+
+<div class="temperatura" id="temp">
+-- °C
+</div>
+
+<div class="info">
+    <b>Data e ora:</b>
+    <p id="orario">Caricamento...</p>
+</div>
+
+<div class="info">
+    <b>Stato Wi-Fi:</b>
+    <p id="wifi">Caricamento...</p>
+</div>
+
+<div class="info">
+    <b>Stato sensore:</b>
+    <p id="sensore">Caricamento...</p>
+</div>
+
+<div class="info">
+    <b>Ultimo aggiornamento:</b>
+    <p id="aggiornamento">--</p>
+</div>
+
+<div id="stato" class="stato ok">
+    Connessione in corso...
+</div>
+
+</div>
+
+<script>
+
+async function aggiornaDati() {
+
+    try {
+
+        const risposta = await fetch('/api');
+
+        if (!risposta.ok) {
+            throw new Error("Errore server");
+        }
+
+        const dati = await risposta.json();
+
+        document.getElementById("temp").textContent =
+            dati.temperatura !== null
+            ? dati.temperatura.toFixed(2) + " °C"
+            : "-- °C";
+
+        document.getElementById("orario").textContent =
+            dati.dataOra;
+
+        document.getElementById("wifi").textContent =
+            dati.wifi ? "Connesso" : "Non connesso";
+
+        document.getElementById("sensore").textContent =
+            dati.sensore ? "Connesso" : "Non rilevato";
+
+        document.getElementById("aggiornamento").textContent =
+            dati.aggiornamento + " secondi";
+
+        const stato = document.getElementById("stato");
+
+        if (dati.wifi && dati.sensore) {
+
+            stato.textContent = "Sistema funzionante";
+            stato.className = "stato ok";
+
+        } else {
+
+            stato.textContent = "Attenzione: verificare il sistema";
+            stato.className = "stato errore";
+
+        }
+
+    } catch (errore) {
+
+        document.getElementById("stato").textContent =
+            "ESP32 non raggiungibile";
+
+        document.getElementById("stato").className =
+            "stato errore";
+
+    }
+
+}
+
+// Aggiornamento automatico ogni 5 secondi
+
+aggiornaDati();
+
+setInterval(aggiornaDati, 5000);
+
+</script>
+
+</body>
+</html>
+
+)rawliteral";
+
+// ========================================
+// FUNZIONE AGGIORNAMENTO DATA E ORA NTP
+// ========================================
+
+void aggiornaOrario() {
+
+    struct tm timeinfo;
+
+    if (getLocalTime(&timeinfo, 1000)) {
+
+        char buffer[30];
+
+        strftime(buffer, sizeof(buffer),
+                 "%d/%m/%Y %H:%M:%S", &timeinfo);
+
+        dataOra = String(buffer);
+
+        ntpSincronizzato = true;
+
+    } else {
+
+        ntpSincronizzato = false;
+
+        dataOra = "NTP non sincronizzato";
+
+    }
+
+}
+
+// ========================================
+// FUNZIONE LETTURA TEMPERATURA
+// ========================================
+
+void leggiTemperatura() {
+
+    sensors.requestTemperatures();
+
+    float valore = sensors.getTempCByIndex(0);
+
+    if (valore != DEVICE_DISCONNECTED_C &&
+        valore >= -55.0 &&
+        valore <= 125.0) {
+
+        temperatura = valore;
+        sensoreConnesso = true;
+
+    } else {
+
+        temperatura = NAN;
+        sensoreConnesso = false;
+
+    }
+
+    aggiornaOrario();
+
+    Serial.println("========================");
+
+    if (sensoreConnesso) {
+
+        Serial.print("Temperatura: ");
+        Serial.print(temperatura);
+        Serial.println(" °C");
+
+    } else {
+
+        Serial.println("Sensore non rilevato!");
+
+    }
+
+    Serial.print("Data e ora: ");
+    Serial.println(dataOra);
+
+}
+
+// ========================================
+// FUNZIONE PAGINA WEB
+// ========================================
+
+void gestisciPagina() {
+
+    server.send_P(200, "text/html", paginaHTML);
+
+}
+
+// ========================================
+// FUNZIONE API JSON
+// ========================================
+
+void gestisciAPI() {
+
+    String json = "{";
+
+    json += "\"temperatura\":";
+
+    if (sensoreConnesso) {
+
+        json += String(temperatura, 2);
+
+    } else {
+
+        json += "null";
+
+    }
+
+    json += ",\"dataOra\":\"";
+    json += dataOra;
+    json += "\"";
+
+    json += ",\"wifi\":";
+    json += wifiConnesso ? "true" : "false";
+
+    json += ",\"sensore\":";
+    json += sensoreConnesso ? "true" : "false";
+
+    json += ",\"aggiornamento\":";
+    json += String(INTERVALLO / 1000);
+
+    json += "}";
+
+    server.send(200, "application/json", json);
+
+}
+
+// ========================================
+// FUNZIONE CONNESSIONE WIFI
+// ========================================
+
+void collegaWiFi() {
+
+    WiFi.mode(WIFI_STA);
+
+    WiFi.begin(ssid, password);
+
+    Serial.println("Connessione al WiFi...");
+
+}
+
+// ========================================
+// SETUP
+// ========================================
+
+void setup() {
+
+    Serial.begin(115200);
+
+    // Configurazione LED
+    pinMode(LED_PIN, OUTPUT);
+
+    // LED acceso inizialmente
+    digitalWrite(LED_PIN, HIGH);
+
+    // Avvio sensore
+    sensors.begin();
+
+    // Avvio connessione WiFi
+    collegaWiFi();
+
+    // Configurazione NTP
+    configTzTime(timezone, ntpServer);
+
+    // Configurazione indirizzi del server Web
+    server.on("/", gestisciPagina);
+
+    server.on("/api", gestisciAPI);
+
+    Serial.println("Sistema avviato!");
+
+}
+
+// ========================================
+// LOOP PRINCIPALE
+// ========================================
+
+void loop() {
+
+    unsigned long adesso = millis();
+
+    // ====================================
+    // CONTROLLO CONNESSIONE WIFI
+    // ====================================
+
+    wifiConnesso = (WiFi.status() == WL_CONNECTED);
+
+    if (wifiConnesso) {
+
+        // WiFi connesso: LED spento
+        digitalWrite(LED_PIN, LOW);
+
+        // Avvio server una sola volta
+        if (!serverAvviato) {
+
+            server.begin();
+
+            serverAvviato = true;
+
+            Serial.println("Server Web avviato!");
+
+            Serial.print("Indirizzo IP: ");
+
+            Serial.println(WiFi.localIP());
+
+        }
+
+        // Aggiornamento NTP
+        if (!ntpSincronizzato) {
+
+            aggiornaOrario();
+
+        }
+
+        // Gestione richieste Web
+        server.handleClient();
+
+    } else {
+
+        // WiFi scollegato: LED acceso
+        digitalWrite(LED_PIN, HIGH);
+
+        // Il server verrà riavviato alla riconnessione
+        serverAvviato = false;
+
+        // Tentativo di riconnessione ogni 10 secondi
+        if (adesso - ultimoTentativoWiFi >= RICONNESSIONE) {
+
+            ultimoTentativoWiFi = adesso;
+
+            Serial.println("WiFi assente. Riconnessione...");
+
+            WiFi.disconnect();
+
+            WiFi.begin(ssid, password);
+
+        }
+
+    }
+
+    // ====================================
+    // LETTURA TEMPERATURA OGNI 5 SECONDI
+    // ====================================
+
+    if (adesso - ultimoAggiornamento >= INTERVALLO) {
+
+        ultimoAggiornamento = adesso;
+
+        if (wifiConnesso) {
+
+            leggiTemperatura();
+
+        } else {
+
+            Serial.println("WiFi non connesso.");
+
+        }
+
+    }
+
+}

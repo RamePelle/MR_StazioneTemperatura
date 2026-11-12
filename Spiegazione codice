@@ -1,0 +1,31 @@
+<<WiFi.h>>
+Gestisce la connessione Wi-Fi dell’ESP32. Nel tuo codice la usi per:
+collegarti alla rete con WiFi.begin(ssid, password);
+controllare se sei ancora connesso con WiFi.status();
+leggere l’indirizzo IP assegnato con WiFi.localIP().
+Senza questa libreria l’ESP32 non potrebbe comunicare in rete: server web e NTP dipendono da lei.
+
+<<WebServer.h>>
+Trasforma l’ESP32 in un piccolo server web. Con WebServer server(80) ascolta sulla porta 80 (quella standard dei siti). Con server.on("/", ...) 
+e server.on("/api", ...) dici cosa rispondere quando un browser chiede la pagina HTML o i dati in JSON. server.handleClient() nel loop() serve le richieste 
+in arrivo. È la libreria che ti permette di aprire l’IP dell’ESP32 dal telefono o dal PC e vedere la temperatura.
+
+<<OneWire.h>>
+Implementa il protocollo OneWire, con cui più dispositivi comunicano su un solo filo dati. Il DS18B20 parla questo protocollo, 
+ed è per questo che ha un solo pin dati (DQ) collegato al GPIO4. OneWire oneWire(ONE_WIRE_BUS) dice alla libreria su quale pin ascoltare. 
+Si occupa dei tempi precisi dei segnali sul filo, che sarebbe molto scomodo gestire a mano.
+
+<<DallasTemperature.h>>
+Sta sopra OneWire e conosce nello specifico i sensori di temperatura Dallas/Maxim come il DS18B20. Fa il lavoro “di alto livello”:
+sensors.begin() avvia e cerca i sensori;
+sensors.requestTemperatures() ordina la misura;
+sensors.getTempCByIndex(0) restituisce la temperatura in °C come numero, già convertita.
+Per questo serve sia OneWire sia DallasTemperature: la prima gestisce il filo, la seconda interpreta i dati del sensore.
+
+<<time.h>>
+È una libreria standard del C, che nell’ESP32 si appoggia al supporto NTP integrato. Nel tuo codice serve per data e ora:
+configTzTime(timezone, ntpServer) sincronizza l’orologio da internet e imposta il fuso orario italiano con ora legale automatica;
+getLocalTime(&timeinfo) legge l’ora corrente;
+strftime(...) la trasforma in testo, ad esempio 12/11/2026 09:27:00.
+L’ESP32 non ha un orologio che tiene l’ora da spento, quindi la prende ogni volta da pool.ntp.org.
+In sintesi: WiFi e WebServer mettono il tutto in rete e sul web, OneWire e DallasTemperature leggono il sensore, e time fornisce l’ora.

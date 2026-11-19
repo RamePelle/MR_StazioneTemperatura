@@ -1,0 +1,82 @@
+/*
+ * ============================================================
+ *  CONFIGURAZIONE GENERALE
+ * ============================================================
+ *  COSA FA:
+ *  Raccoglie TUTTE le impostazioni del progetto in un unico file:
+ *  scelta della modalita' di rete, scelta della sorgente
+ *  dell'orario, credenziali, pin, intervalli e fuso orario.
+ *
+ *  E' l'unico file da modificare per personalizzare il progetto.
+ *
+ *  NOVITA' RISPETTO AL CODICE ORIGINALE:
+ *  Due "interruttori" (USA_ACCESS_POINT e USA_RTC) permettono di
+ *  scegliere quali moduli usare senza toccare il resto del codice.
+ * ============================================================
+ */
+
+#pragma once
+
+#include <Arduino.h>
+
+// ============================================================
+//  INTERRUTTORI (1 = si', 0 = no)
+// ============================================================
+
+// Modalita' di rete:
+//   0 = l'ESP32 si collega a un WiFi esistente (GestioneWiFi.ino)
+//   1 = l'ESP32 crea una sua rete / hotspot   (AccessPoint.ino)
+#define USA_ACCESS_POINT 0
+
+// Sorgente dell'orario:
+//   0 = orario da internet tramite NTP (OrarioNTP.ino)
+//   1 = orario dal modulo RTC          (OrarioRTC.ino)
+//
+// ATTENZIONE: in modalita' Access Point non c'e' internet,
+// quindi l'NTP non puo' funzionare: usa USA_RTC = 1.
+#define USA_RTC 0
+
+#if USA_ACCESS_POINT && !USA_RTC
+#warning "Access Point senza internet: l'NTP non funzionera'. Imposta USA_RTC a 1."
+#endif
+
+// ============================================================
+//  WIFI ESISTENTE (usato se USA_ACCESS_POINT = 0)
+// ============================================================
+
+const char* const WIFI_SSID     = "NOME_RETE_WIFI";
+const char* const WIFI_PASSWORD = "PASSWORD_WIFI";
+
+// ============================================================
+//  ACCESS POINT (usato se USA_ACCESS_POINT = 1)
+// ============================================================
+
+const char* const AP_SSID     = "ESP32-Temperatura";
+const char* const AP_PASSWORD = "esp32temp";   // minimo 8 caratteri
+// Con l'AP la pagina web si apre su http://192.168.4.1
+
+// ============================================================
+//  PIN
+// ============================================================
+
+#define ONE_WIRE_BUS 4    // Pin dati del sensore DS18B20
+#define LED_PIN      2    // LED integrato (acceso = rete non attiva)
+
+#define RTC_SDA 21        // Pin I2C dati dell'RTC
+#define RTC_SCL 22        // Pin I2C clock dell'RTC
+
+// ============================================================
+//  INTERVALLI (millisecondi)
+// ============================================================
+
+const unsigned long INTERVALLO    = 5000;   // Lettura temperatura
+const unsigned long RICONNESSIONE = 10000;  // Tentativo di riconnessione WiFi
+
+// ============================================================
+//  NTP / FUSO ORARIO
+// ============================================================
+
+const char* const NTP_SERVER = "pool.ntp.org";
+
+// Fuso orario italiano con ora legale automatica
+const char* const TIMEZONE = "CET-1CEST,M3.5.0,M10.5.0/3";

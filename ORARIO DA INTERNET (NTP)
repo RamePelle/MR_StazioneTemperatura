@@ -1,0 +1,45 @@
+/*
+ * ============================================================
+ *  OrarioNTP.ino  -  ORARIO DA INTERNET (NTP)
+ * ============================================================
+ *  COSA FA:
+ *  Ottiene data e ora da un server NTP (NTP_SERVER in Config.h)
+ *  applicando il fuso orario italiano con ora legale automatica.
+ *    - ntpBegin(): configura fuso orario e server NTP;
+ *    - ntpAggiorna(): legge l'ora locale e la scrive in
+ *      stato.dataOra nel formato gg/mm/aaaa hh:mm:ss, poi
+ *      imposta stato.orarioValido.
+ *
+ *  USATO SOLO SE: USA_RTC = 0 in Config.h.
+ *  Richiede una connessione a internet (modalita' WiFi esistente).
+ * ============================================================
+ */
+
+#include <time.h>
+
+#include "Config.h"
+#include "Stato.h"
+
+void ntpBegin() {
+    configTzTime(TIMEZONE, NTP_SERVER);
+}
+
+void ntpAggiorna() {
+
+    struct tm timeinfo;
+
+    if (getLocalTime(&timeinfo, 1000)) {
+
+        char buffer[30];
+
+        strftime(buffer, sizeof(buffer), "%d/%m/%Y %H:%M:%S", &timeinfo);
+
+        stato.dataOra      = String(buffer);
+        stato.orarioValido = true;
+
+    } else {
+
+        stato.orarioValido = false;
+        stato.dataOra      = "NTP non sincronizzato";
+    }
+}

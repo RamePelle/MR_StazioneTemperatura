@@ -1,0 +1,314 @@
+/*
+ * ============================================================
+ *  ServerWeb.ino  -  CREAZIONE DELLA PAGINA WEB E DELL'API
+ * ============================================================
+ *  COSA FA:
+ *  Crea il server web sulla porta 80 e serve:
+ *    - "/"    -> la pagina HTML (testo in fondo a questo file,
+ *                dentro la costante paginaHTML);
+ *    - "/api" -> un JSON con temperatura, data/ora e stati,
+ *                che la pagina legge ogni 5 secondi.
+ *
+ *  Funzioni:
+ *    - serverConfigura(): registra le due rotte (in setup);
+ *    - serverAvvia(): avvia il server una sola volta quando la
+ *      rete e' attiva e stampa l'indirizzo IP;
+ *    - serverFerma(): rimette a "non avviato" cosi' il server
+ *      riparte quando la rete torna;
+ *    - serverGestisci(): risponde ai browser (ad ogni loop).
+ *
+ *  Il server legge solo lo stato condiviso (Stato.h): non sa se
+ *  la rete e' WiFi o AP, ne' se l'orario viene da NTP o RTC.
+ *
+ *  NOVITA' NELLA PAGINA: "Stato rete" (al posto di "Stato Wi-Fi"),
+ *  piu' due righe che mostrano la modalita' di rete e la
+ *  sorgente dell'orario.
+ * ============================================================
+ */
+
+#include <WiFi.h>
+#include <WebServer.h>
+
+#include "Config.h"
+#include "Stato.h"
+
+static WebServer server(80);
+
+static bool serverAvviato = false;
+
+// ------------------------------------------------------------
+//  PAGINA HTML (in memoria flash grazie a PROGMEM)
+// ------------------------------------------------------------
+
+static const char paginaHTML[] PROGMEM = R"rawliteral(
+
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Monitor Temperatura ESP32</title>
+
+<style>
+
+body {
+    font-family: Arial, sans-serif;
+    background: #eef2f7;
+    text-align: center;
+    margin: 0;
+    padding: 20px;
+}
+
+.container {
+    max-width: 450px;
+    margin: 50px auto;
+    background: white;
+    padding: 30px;
+    border-radius: 15px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.12);
+}
+
+h1 {
+    color: #263b59;
+}
+
+.temperatura {
+    font-size: 55px;
+    font-weight: bold;
+    color: #007bff;
+    margin: 25px 0;
+}
+
+.info {
+    font-size: 17px;
+    margin: 15px;
+    color: #444;
+}
+
+.stato {
+    padding: 12px;
+    border-radius: 8px;
+    font-weight: bold;
+}
+
+.ok {
+    background: #d4edda;
+    color: #155724;
+}
+
+.errore {
+    background: #f8d7da;
+    color: #721c24;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>Monitor Temperatura</h1>
+
+<p>Temperatura rilevata dal DS18B20</p>
+
+<div class="temperatura" id="temp">
+-- °C
+</div>
+
+<div class="info">
+    <b>Data e ora:</b>
+    <p id="orario">Caricamento...</p>
+</div>
+
+<div class="info">
+    <b>Sorgente orario:</b>
+    <p id="orologio">Caricamento...</p>
+</div>
+
+<div class="info">
+    <b>Modalità di rete:</b>
+    <p id="modalita">Caricamento...</p>
+</div>
+
+<div class="info">
+    <b>Stato rete:</b>
+    <p id="rete">Caricamento...</p>
+</div>
+
+<div class="info">
+    <b>Stato sensore:</b>
+    <p id="sensore">Caricamento...</p>
+</div>
+
+<div class="info">
+    <b>Ultimo aggiornamento:</b>
+    <p id="aggiornamento">--</p>
+</div>
+
+<div id="stato" class="stato ok">
+    Connessione in corso...
+</div>
+
+</div>
+
+<script>
+
+async function aggiornaDati() {
+
+    try {
+
+        const risposta = await fetch('/api');
+
+        if (!risposta.ok) {
+            throw new Error("Errore server");
+        }
+
+        const dati = await risposta.json();
+
+        document.getElementById("temp").textContent =
+            dati.temperatura !== null
+            ? dati.temperatura.toFixed(2) + " °C"
+            : "-- °C";
+
+        document.getElementById("orario").textContent =
+            dati.dataOra;
+
+        document.getElementById("orologio").textContent =
+            dati.orologio;
+
+        document.getElementById("modalita").textContent =
+            dati.modalita;
+
+        document.getElementById("rete").textContent =
+            dati.rete ? "Attiva" : "Non attiva";
+
+        document.getElementById("sensore").textContent =
+            dati.sensore ? "Connesso" : "Non rilevato";
+
+        document.getElementById("aggiornamento").textContent =
+            dati.aggiornamento + " secondi";
+
+        const stato = document.getElementById("stato");
+
+        if (dati.rete && dati.sensore) {
+
+            stato.textContent = "Sistema funzionante";
+            stato.className = "stato ok";
+
+        } else {
+
+            stato.textContent = "Attenzione: verificare il sistema";
+            stato.className = "stato errore";
+
+        }
+
+    } catch (errore) {
+
+        document.getElementById("stato").textContent =
+            "ESP32 non raggiungibile";
+
+        document.getElementById("stato").className =
+            "stato errore";
+
+    }
+
+}
+
+// Aggiornamento automatico ogni 5 secondi
+
+aggiornaDati();
+
+setInterval(aggiornaDati, 5000);
+
+</script>
+
+</body>
+</html>
+
+)rawliteral";
+
+// ------------------------------------------------------------
+//  RISPOSTE DEL SERVER
+// ------------------------------------------------------------
+
+static void gestisciPagina() {
+    server.send_P(200, "text/html", paginaHTML);
+}
+
+static void gestisciAPI() {
+
+    String json = "{";
+
+    json += "\"temperatura\":";
+
+    if (stato.sensoreConnesso) {
+        json += String(stato.temperatura, 2);
+    } else {
+        json += "null";
+    }
+
+    json += ",\"dataOra\":\"";
+    json += stato.dataOra;
+    json += "\"";
+
+    json += ",\"rete\":";
+    json += stato.reteAttiva ? "true" : "false";
+
+    json += ",\"sensore\":";
+    json += stato.sensoreConnesso ? "true" : "false";
+
+    json += ",\"modalita\":\"";
+    json += USA_ACCESS_POINT ? "Access Point" : "WiFi esistente";
+    json += "\"";
+
+    json += ",\"orologio\":\"";
+    json += USA_RTC ? "RTC" : "NTP";
+    json += "\"";
+
+    json += ",\"aggiornamento\":";
+    json += String(INTERVALLO / 1000);
+
+    json += "}";
+
+    server.send(200, "application/json", json);
+}
+
+// ------------------------------------------------------------
+//  FUNZIONI PUBBLICHE
+// ------------------------------------------------------------
+
+void serverConfigura() {
+    server.on("/", gestisciPagina);
+    server.on("/api", gestisciAPI);
+}
+
+void serverAvvia() {
+
+    if (serverAvviato) return;
+
+    server.begin();
+    serverAvviato = true;
+
+    Serial.println("Server Web avviato!");
+    Serial.print("Indirizzo IP: ");
+
+    if (USA_ACCESS_POINT) {
+        Serial.println(WiFi.softAPIP());
+    } else {
+        Serial.println(WiFi.localIP());
+    }
+}
+
+void serverFerma() {
+    serverAvviato = false;
+}
+
+void serverGestisci() {
+    server.handleClient();
+}

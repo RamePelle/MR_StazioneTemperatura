@@ -1,0 +1,59 @@
+/*
+ * ============================================================
+ *  GestioneWiFi.ino  -  CONNESSIONE A UNA RETE WIFI ESISTENTE
+ * ============================================================
+ *  COSA FA:
+ *  L'ESP32 si collega al router/hotspot indicato in Config.h
+ *  (WIFI_SSID e WIFI_PASSWORD) in modalita' "station".
+ *    - wifiBegin(): avvia la connessione;
+ *    - wifiAggiorna(): da chiamare ad ogni loop. Aggiorna
+ *      stato.reteAttiva, gestisce il LED e ritenta la
+ *      connessione ogni RICONNESSIONE millisecondi se cade.
+ *
+ *  LED: rete connessa -> spento; rete assente -> acceso.
+ *
+ *  USATO SOLO SE: USA_ACCESS_POINT = 0 in Config.h.
+ *  L'avvio del server web NON e' qui: se ne occupa ServerWeb.ino.
+ * ============================================================
+ */
+
+#include <WiFi.h>
+
+#include "Config.h"
+#include "Stato.h"
+
+static unsigned long ultimoTentativoWiFi = 0;
+
+void wifiBegin() {
+
+    WiFi.mode(WIFI_STA);
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+
+    Serial.println("Connessione al WiFi...");
+}
+
+void wifiAggiorna() {
+
+    stato.reteAttiva = (WiFi.status() == WL_CONNECTED);
+
+    if (stato.reteAttiva) {
+
+        digitalWrite(LED_PIN, LOW);   // Connesso: LED spento
+
+    } else {
+
+        digitalWrite(LED_PIN, HIGH);  // Non connesso: LED acceso
+
+        unsigned long adesso = millis();
+
+        if (adesso - ultimoTentativoWiFi >= RICONNESSIONE) {
+
+            ultimoTentativoWiFi = adesso;
+
+            Serial.println("WiFi assente. Riconnessione...");
+
+            WiFi.disconnect();
+            WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+        }
+    }
+}

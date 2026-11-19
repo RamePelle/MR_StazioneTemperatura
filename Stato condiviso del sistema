@@ -1,0 +1,41 @@
+/*
+ * ============================================================
+ *  Stato.h  -  STATO CONDIVISO DEL SISTEMA
+ * ============================================================
+ *  COSA FA:
+ *  Contiene le informazioni che i vari moduli si scambiano:
+ *  temperatura, data/ora e stato di rete, orario e sensore.
+ *  Nel codice originale erano variabili globali separate; ora
+ *  sono raggruppate nella struttura StatoSistema.
+ *
+ *  PERCHE' UN FILE A PARTE:
+ *  Ogni modulo (sensore, rete, orario, web) scrive o legge questi
+ *  dati, ma nessuno deve conoscere i dettagli degli altri.
+ *  Il server web, ad esempio, legge solo "stato" e non sa se
+ *  l'orario arriva da NTP o da RTC.
+ *
+ *  NOTA: rispetto all'originale ho reso i nomi generici:
+ *    wifiConnesso     -> reteAttiva   (vale sia per WiFi che per AP)
+ *    ntpSincronizzato -> orarioValido (vale sia per NTP che per RTC)
+ * ============================================================
+ */
+
+#pragma once
+
+#include <Arduino.h>
+
+struct StatoSistema {
+    float  temperatura;      // Ultima temperatura valida (NAN se assente)
+    String dataOra;          // Data e ora formattate per la pagina web
+    bool   reteAttiva;       // true se WiFi connesso oppure AP attivo
+    bool   orarioValido;     // true se l'orario (NTP o RTC) e' valido
+    bool   sensoreConnesso;  // true se il DS18B20 risponde correttamente
+};
+
+StatoSistema stato = {
+    NAN,                                // temperatura
+    "In attesa di sincronizzazione",    // dataOra
+    false,                              // reteAttiva
+    false,                              // orarioValido
+    false                               // sensoreConnesso
+};

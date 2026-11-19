@@ -1,0 +1,50 @@
+/*
+ * ============================================================
+ *  AccessPoint.ino  -  L'ESP32 CREA LA PROPRIA RETE (HOTSPOT)
+ * ============================================================
+ *  COSA FA:
+ *  Alternativa a GestioneWiFi.ino: invece di collegarsi a un
+ *  router, l'ESP32 diventa lui stesso una rete WiFi con nome
+ *  AP_SSID e password AP_PASSWORD (vedi Config.h).
+ *  Telefono o PC si collegano a quella rete e aprono la pagina
+ *  all'indirizzo http://192.168.4.1
+ *    - apBegin(): crea la rete;
+ *    - apAggiorna(): da chiamare ad ogni loop; aggiorna
+ *      stato.reteAttiva e il LED.
+ *
+ *  LED: AP attivo -> spento; AP non attivo -> acceso.
+ *
+ *  USATO SOLO SE: USA_ACCESS_POINT = 1 in Config.h.
+ *
+ *  ATTENZIONE: in questa modalita' non c'e' internet, quindi
+ *  l'orario va preso dall'RTC (USA_RTC = 1), non dall'NTP.
+ * ============================================================
+ */
+
+#include <WiFi.h>
+
+#include "Config.h"
+#include "Stato.h"
+
+void apBegin() {
+
+    WiFi.mode(WIFI_AP);
+
+    bool ok = WiFi.softAP(AP_SSID, AP_PASSWORD);
+
+    if (ok) {
+        Serial.print("Access Point creato: ");
+        Serial.println(AP_SSID);
+        Serial.print("Indirizzo IP: ");
+        Serial.println(WiFi.softAPIP());
+    } else {
+        Serial.println("Errore nella creazione dell'Access Point!");
+    }
+}
+
+void apAggiorna() {
+
+    stato.reteAttiva = (WiFi.getMode() & WIFI_AP);
+
+    digitalWrite(LED_PIN, stato.reteAttiva ? LOW : HIGH);
+}

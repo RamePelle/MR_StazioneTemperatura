@@ -1,0 +1,73 @@
+/*
+ * ============================================================
+ *  OrarioRTC.ino  -  ORARIO DA MODULO RTC (DS3231)
+ * ============================================================
+ *  COSA FA:
+ *  Legge data e ora da un modulo RTC collegato via I2C
+ *  (pin RTC_SDA e RTC_SCL in Config.h; di default 21 e 22).
+ *  Funziona anche senza internet ed e' ideale con l'Access Point.
+ *    - rtcBegin(): avvia l'I2C e l'RTC. Se l'RTC ha perso
+ *      l'alimentazione (o e' nuovo), lo imposta con data e ora
+ *      del PC al momento della compilazione;
+ *    - rtcAggiorna(): legge l'ora e la scrive in stato.dataOra
+ *      nel formato gg/mm/aaaa hh:mm:ss.
+ *
+ *  USATO SOLO SE: USA_RTC = 1 in Config.h.
+ *  Tutto il codice e' dentro "#if USA_RTC": se non usi l'RTC non
+ *  serve installare la libreria.
+ *
+ *  LIBRERIA NECESSARIA: "RTClib" di Adafruit.
+ *  Il codice e' scritto per il DS3231. Per un DS1307 sostituisci
+ *  RTC_DS3231 con RTC_DS1307 (e togli il controllo lostPower()).
+ *
+ *  NOTA: l'RTC mantiene l'ora che gli e' stata impostata (ora
+ *  locale): il cambio ora legale/solare non e' automatico.
+ * ============================================================
+ */
+
+#include "Config.h"
+#include "Stato.h"
+
+#if USA_RTC
+
+#include <Wire.h>
+#include <RTClib.h>
+
+static RTC_DS3231 rtc;
+static bool rtcPresente = false;
+
+void rtcBegin() {
+
+    Wire.begin(RTC_SDA, RTC_SCL);
+
+    rtcPresente = rtc.begin();
+
+    if (!rtcPresente) {
+        Serial.println("RTC non rilevato! Controlla i collegamenti.");
+        return;
+    }
+
+    if (rtc.lostPower()) {
+        Serial.println("RTC senza ora valida: imposto data e ora di compilazione.");
+        rtc.adjust(DateTime(F(__DATE__), F(__TIME__)));
+    }
+}
+
+void rtcAggiorna() {
+
+    if (!rtcPresente) {
+        stato.orarioValido = false;
+        stato.dataOra      = "RTC non rilevato";
+        return;
+    }
+
+    DateTime adesso = rtc.now();
+
+    char buffer[] = "DD/MM/YYYY hh:mm:ss";
+    adesso.toString(buffer);
+
+    stato.dataOra      = String(buffer);
+    stato.orarioValido = true;
+}
+
+#endif  // USA_RTC

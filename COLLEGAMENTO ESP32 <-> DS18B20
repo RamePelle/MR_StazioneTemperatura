@@ -1,0 +1,53 @@
+/*
+ * ============================================================
+ *  Sensore.ino  -  COLLEGAMENTO ESP32 <-> DS18B20
+ * ============================================================
+ *  COSA FA:
+ *  Gestisce il sensore di temperatura DS18B20 collegato al pin
+ *  ONE_WIRE_BUS (vedi Config.h):
+ *    - sensoreBegin(): avvia il bus OneWire e il sensore;
+ *    - sensoreLeggi(): legge la temperatura, controlla che sia
+ *      valida (tra -55 e +125 °C) e aggiorna lo stato.
+ *
+ *  Gli oggetti OneWire e DallasTemperature sono "static": solo
+ *  questo file puo' usarli.
+ *
+ *  LIBRERIE NECESSARIE: OneWire e DallasTemperature.
+ *
+ *  NOTA: fa SOLO la lettura. Orario e stampa seriale sono compiti
+ *  di altri file.
+ * ============================================================
+ */
+
+#include <OneWire.h>
+#include <DallasTemperature.h>
+
+#include "Config.h"
+#include "Stato.h"
+
+static OneWire oneWire(ONE_WIRE_BUS);
+static DallasTemperature sensors(&oneWire);
+
+void sensoreBegin() {
+    sensors.begin();
+}
+
+void sensoreLeggi() {
+
+    sensors.requestTemperatures();
+
+    float valore = sensors.getTempCByIndex(0);
+
+    if (valore != DEVICE_DISCONNECTED_C &&
+        valore >= -55.0 &&
+        valore <= 125.0) {
+
+        stato.temperatura     = valore;
+        stato.sensoreConnesso = true;
+
+    } else {
+
+        stato.temperatura     = NAN;
+        stato.sensoreConnesso = false;
+    }
+}

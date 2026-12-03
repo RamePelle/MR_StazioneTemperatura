@@ -9,8 +9,8 @@
 // CONFIGURAZIONE WIFI
 // ========================================
 
-const char* ssid = "Galaxy A23 5G 751F";
-const char* password = "matteo.10";
+const char* ssid = "S23 FE di Fabio";
+const char* password = "27.01.2010";
 
 // ========================================
 // CONFIGURAZIONE PIN

@@ -19,9 +19,8 @@
  *    ntpSincronizzato -> orarioValido (vale sia per NTP che per RTC)
  * ============================================================
  */
-
+//Protezione da doppia inclusione e definizioni base di Arduino.
 #pragma once
-
 #include <Arduino.h>
 
 struct StatoSistema {
@@ -32,7 +31,7 @@ struct StatoSistema {
     bool   sensoreConnesso;  // true se il DS18B20 risponde correttamente
 };
 
-StatoSistema stato = {
+StatoSistema stato = { //crea una variabile globale di tipo StatoSistema e assegna i valori iniziali
     NAN,                                // temperatura
     "In attesa di sincronizzazione",    // dataOra
     false,                              // reteAttiva

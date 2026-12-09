@@ -26,7 +26,7 @@
 #include "Config.h"
 #include "Stato.h"
 
-void apBegin() {
+void apBegin() { //crea la rete
 
     WiFi.mode(WIFI_AP);
 
@@ -42,7 +42,7 @@ void apBegin() {
     }
 }
 
-void apAggiorna() {
+void apAggiorna() { //aggiorna lo stato della rete
 
     stato.reteAttiva = (WiFi.getMode() & WIFI_AP);
 

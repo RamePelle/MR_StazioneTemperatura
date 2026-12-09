@@ -36,3 +36,15 @@ Sensore.ino: inizializza e legge il DS18B20 sul bus OneWire.
 GestioneWiFi.ino / AccessPoint.ino: due alternative per la rete (client WiFi esistente oppure hotspot/Access Point dell'ESP32).
 ServerWeb.ino: gestisce il server HTTP sulla porta 80, serve la pagina HTML/CSS/JS su / e risponde con JSON su /api.
 OrarioNTP.ino / OrarioRTC.ino: due alternative per ottenere data e ora (NTP via rete oppure RTC DS3231 su I2C).
+
+unsigned = senza segno
+long = lungo(occupa 32 bit)
+
+Un buffer è una piccola zona di memoria temporanea usata per appoggiare o formattare dati prima di usarli o inviarli.
+
+La seriale (spesso chiamata porta seriale) è un canale di comunicazione che invia i dati un bit alla volta in fila (in serie), tramite cavo USB o pin dedicati, tra l'ESP32 e il computer.
+Il Monitor Seriale è la finestra dentro l'Arduino IDE (o un altro programma terminale) che riceve e mostra i testi inviati dall'ESP32 con Serial.print() e Serial.println(). Ti serve per fare debug, 
+cioè controllare cosa sta facendo il microcontrollore
+
+JSON è un formato di testo leggero e ordinato
+Un'API è un "punto di accesso" del tuo server web

@@ -16,8 +16,8 @@ const char* password = "27.01.2010";
 // CONFIGURAZIONE PIN
 // ========================================
 
-#define ONE_WIRE_BUS 4
-#define LED_PIN 2
+#define ONE_WIRE_BUS 4 //GPIO 4
+#define LED_PIN 2 //GPIO 2
 
 // ========================================
 // CONFIGURAZIONE SENSORE DS18B20
@@ -38,7 +38,7 @@ bool serverAvviato = false; //Flag booleano che indica se server.begin() è già
 // VARIABILI GLOBALI
 // ========================================
 
-float temperatura = NAN;
+float temperatura = NAN; //(Not a Number) finché non c'è una lettura valida.
 
 String dataOra = "In attesa di sincronizzazione NTP";
 
@@ -56,31 +56,30 @@ const unsigned long RICONNESSIONE = 10000;
 // CONFIGURAZIONE NTP
 // ========================================
 
-const char* ntpServer = "pool.ntp.org";
+const char* ntpServer = "pool.ntp.org"; //Indirizzo del pool di server NTP per la sincronizzazione dell'ora.
 
-// Fuso orario italiano con ora legale automatica
-const char* timezone = "CET-1CEST,M3.5.0,M10.5.0/3";
+const char* timezone = "CET-1CEST,M3.5.0,M10.5.0/3"; //Fuso orario italiano con ora legale automatica
 
 // ========================================
 // PAGINA WEB HTML
 // ========================================
 
-const char paginaHTML[] PROGMEM = R"rawliteral(
+const char paginaHTML[] PROGMEM = R"rawliteral(       //Dichiara un array di caratteri costante contenente la pagina web usando un raw string literal
 
-<!DOCTYPE html>
-<html lang="it">
+<!DOCTYPE html> //Dichiara il documento come HTML5
+<html lang="it"> //Apre il documento HTML impostando la lingua italiana.
 
-<head>
+<head> //Apre la sezione di intestazione
 
-<meta charset="UTF-8">
+<meta charset="UTF-8"> //Imposta la codifica caratteri UTF-8
 
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0"> //Adatta la scala della pagina
 
-<title>Monitor Temperatura ESP32</title>
+<title>Monitor Temperatura ESP32</title> //Imposta il titolo
 
-<style>
+<style> //Inizia il blocco di regole CSS
 
-body {
+body { //Imposta font
     font-family: Arial, sans-serif;
     background: #eef2f7;
     text-align: center;
@@ -89,31 +88,32 @@ body {
 }
 
 .container {
-    max-width: 450px;
-    margin: 50px auto;
+    max-width: 450px; //card centrale
+    margin: 50px auto; //centrata orizzontalmente
     background: white;
     padding: 30px;
-    border-radius: 15px;
-    box-shadow: 0 4px 15px rgba(0,0,0,0.12);
+    border-radius: 15px; //angoli arrotondati
+    box-shadow: 0 4px 15px rgba(0,0,0,0.12); //ombra leggera
 }
 
+//Colore blu scuro per il titolo principale.
 h1 {
     color: #263b59;
 }
-
+//Stile per il valore della temperatura
 .temperatura {
     font-size: 55px;
     font-weight: bold;
     color: #007bff;
     margin: 25px 0;
 }
-
+//Stile per le righe informative
 .info {
     font-size: 17px;
     margin: 15px;
     color: #444;
 }
-
+//Box di stato
 .stato {
     padding: 12px;
     border-radius: 8px;
@@ -124,25 +124,25 @@ h1 {
     background: #d4edda;
     color: #155724;
 }
-
+//colori background per stato di errore
 .errore {
     background: #f8d7da;
     color: #721c24;
 }
-
+//Chiudono stili e intestazione.
 </style>
 
 </head>
 
-<body>
+<body>//apre la pagina
 
 <div class="container">
 
-<h1>Monitor Temperatura</h1>
+<h1>Monitor Temperatura</h1>//titolo
 
-<p>Temperatura rilevata dal DS18B20</p>
+<p>Temperatura rilevata dal DS18B20</p>//sottotitolo
 
-<div class="temperatura" id="temp">
+<div class="temperatura" id="temp"> //mostra la T
 -- °C
 </div>
 
@@ -161,7 +161,7 @@ h1 {
     <p id="sensore">Caricamento...</p>
 </div>
 
-<div class="info">
+<div class="info"> //intervallo di aggiornamenti
     <b>Ultimo aggiornamento:</b>
     <p id="aggiornamento">--</p>
 </div>
@@ -172,11 +172,11 @@ h1 {
 
 </div>
 
-<script>
+<script> //Apre il blocco JavaScript lato client.
 
 async function aggiornaDati() {
 
-    try {
+    try { //Blocco di gestione errori
 
         const risposta = await fetch('/api');
 
@@ -184,7 +184,7 @@ async function aggiornaDati() {
             throw new Error("Errore server");
         }
 
-        const dati = await risposta.json();
+        const dati = await risposta.json(); //Converte il corpo della risposta da testo JSON a oggetto JavaScript.
 
         document.getElementById("temp").textContent =
             dati.temperatura !== null
@@ -201,7 +201,7 @@ async function aggiornaDati() {
             dati.sensore ? "Connesso" : "Non rilevato";
 
         document.getElementById("aggiornamento").textContent =
-            dati.aggiornamento + " secondi";
+            dati.aggiornamento + " secondi"; //mostra l'intervallo in secondi
 
         const stato = document.getElementById("stato");
 
@@ -246,13 +246,13 @@ setInterval(aggiornaDati, 5000);
 // FUNZIONE AGGIORNAMENTO DATA E ORA NTP
 // ========================================
 
-void aggiornaOrario() {
+void aggiornaOrario() { //Dichiara la funzione per aggiornare data e ora
 
-    struct tm timeinfo;
+    struct tm timeinfo; //Struttura standard C che conterrà anno, mese, giorno, ora, minuti, secondi
 
-    if (getLocalTime(&timeinfo, 1000)) {
+    if (getLocalTime(&timeinfo, 1000)) {  //leggere l'ora locale attendendo fino a 1000 ms
 
-        char buffer[30];
+        char buffer[30]; //Buffer di 30 caratteri per formattare la data/ora
 
         strftime(buffer, sizeof(buffer),
                  "%d/%m/%Y %H:%M:%S", &timeinfo);
@@ -263,7 +263,7 @@ void aggiornaOrario() {
 
     } else {
 
-        ntpSincronizzato = false;
+        ntpSincronizzato = false; //in caso di fallimento imposta il flag booleano
 
         dataOra = "NTP non sincronizzato";
 
@@ -275,7 +275,7 @@ void aggiornaOrario() {
 // FUNZIONE LETTURA TEMPERATURA
 // ========================================
 
-void leggiTemperatura() {
+void leggiTemperatura() { //Legge il sensore e aggiorna variabili e monitor seriale
 
     sensors.requestTemperatures();
 
@@ -297,7 +297,7 @@ void leggiTemperatura() {
 
     aggiornaOrario();
 
-    Serial.println("========================");
+    Serial.println("========================"); //stampano sulla seriale
 
     if (sensoreConnesso) {
 
@@ -320,9 +320,9 @@ void leggiTemperatura() {
 // FUNZIONE PAGINA WEB
 // ========================================
 
-void gestisciPagina() {
+void gestisciPagina() { //gestisce la richiesta della pagina web
 
-    server.send_P(200, "text/html", paginaHTML);
+    server.send_P(200, "text/html", paginaHTML); 
 
 }
 
@@ -330,7 +330,7 @@ void gestisciPagina() {
 // FUNZIONE API JSON
 // ========================================
 
-void gestisciAPI() {
+void gestisciAPI() { //costruisce una stringa JSON 
 
     String json = "{";
 
@@ -360,7 +360,7 @@ void gestisciAPI() {
     json += String(INTERVALLO / 1000);
 
     json += "}";
-
+    //la invia con:
     server.send(200, "application/json", json);
 
 }
@@ -371,11 +371,11 @@ void gestisciAPI() {
 
 void collegaWiFi() {
 
-    WiFi.mode(WIFI_STA);
+    WiFi.mode(WIFI_STA); //modalità client
 
     WiFi.begin(ssid, password);
 
-    Serial.println("Connessione al WiFi...");
+    Serial.println("Connessione al WiFi..."); //stampa sulla seriale
 
 }
 
@@ -383,9 +383,9 @@ void collegaWiFi() {
 // SETUP
 // ========================================
 
-void setup() {
+void setup() { //si esegue una volta all'avvio
 
-    Serial.begin(115200);
+    Serial.begin(115200); //Avvia la comunicazione seriale a 115200 baud
 
     // Configurazione LED
     pinMode(LED_PIN, OUTPUT);
@@ -417,7 +417,7 @@ void setup() {
 
 void loop() {
 
-    unsigned long adesso = millis();
+    unsigned long adesso = millis(); //legge i millisecondi dall'accensione
 
     // ====================================
     // CONTROLLO CONNESSIONE WIFI

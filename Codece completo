@@ -23,14 +23,14 @@ const char* password = "27.01.2010";
 // CONFIGURAZIONE SENSORE DS18B20
 // ========================================
 
-OneWire oneWire(ONE_WIRE_BUS);
-DallasTemperature sensors(&oneWire);
+OneWire oneWire(ONE_WIRE_BUS); //crea l'oggetto sul GPIO 4
+DallasTemperature sensors(&oneWire); //crea l'oggetto collegandolo al bus oneWire
 
 // ========================================
 // SERVER WEB
 // ========================================
 
-WebServer server(80);
+WebServer server(80); //crea il server sulla porta standard
 
 bool serverAvviato = false; //Flag booleano che indica se server.begin() è già stato chiamato.
 
@@ -46,7 +46,7 @@ bool wifiConnesso = false;
 bool ntpSincronizzato = false;
 bool sensoreConnesso = false;
 
-unsigned long ultimoAggiornamento = 0;
+unsigned long ultimoAggiornamento = 0; //timestamp
 unsigned long ultimoTentativoWiFi = 0;
 
 const unsigned long INTERVALLO = 5000;
@@ -75,7 +75,7 @@ const char paginaHTML[] PROGMEM = R"rawliteral(       //Dichiara un array di car
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0"> //Adatta la scala della pagina
 
-<title>Monitor Temperatura ESP32</title> //Imposta il titolo
+<title>Monitor Temperatura ESP32</title>
 
 <style> //Inizia il blocco di regole CSS
 
@@ -246,7 +246,7 @@ setInterval(aggiornaDati, 5000);
 // FUNZIONE AGGIORNAMENTO DATA E ORA NTP
 // ========================================
 
-void aggiornaOrario() { //Dichiara la funzione per aggiornare data e ora
+void aggiornaOrario() { 
 
     struct tm timeinfo; //Struttura standard C che conterrà anno, mese, giorno, ora, minuti, secondi
 

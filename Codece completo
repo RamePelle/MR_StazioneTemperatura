@@ -482,7 +482,7 @@ void loop() {
     // LETTURA TEMPERATURA OGNI 5 SECONDI
     // ====================================
 
-    if (adesso - ultimoAggiornamento >= INTERVALLO) {
+    if (adesso - ultimoAggiornamento >= INTERVALLO) { //Controllo temporizzato
 
         ultimoAggiornamento = adesso;
 

@@ -32,7 +32,7 @@ DallasTemperature sensors(&oneWire);
 
 WebServer server(80);
 
-bool serverAvviato = false;
+bool serverAvviato = false; //Flag booleano che indica se server.begin() è già stato chiamato.
 
 // ========================================
 // VARIABILI GLOBALI

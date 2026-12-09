@@ -15,7 +15,7 @@
  * ============================================================
  */
 
-#pragma once
+#pragma once //Evita che il file venga incluso più di una volta durante la compilazione.
 
 #include <Arduino.h>
 

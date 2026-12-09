@@ -48,3 +48,5 @@ cioè controllare cosa sta facendo il microcontrollore
 
 JSON è un formato di testo leggero e ordinato
 Un'API è un "punto di accesso" del tuo server web
+<Wire.h>  Gestisce il bus I2C è la libreria standard di Arduino per la comunicazione I2C (a due fili: SDA per i dati e SCL per il clock).
+<RTClib.h> Gestisce l'orologio in tempo reale (RTC)

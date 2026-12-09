@@ -26,11 +26,11 @@
  *  orarioAggiorna() qui sotto scelgono il modulo giusto.
  * ============================================================
  */
-
+//impostazioni e struttura dati condivisi
 #include "Config.h"
 #include "Stato.h"
 
-static unsigned long ultimoAggiornamento = 0;
+static unsigned long ultimoAggiornamento = 0; //static limita a questo file
 
 // ------------------------------------------------------------
 //  SCELTA DEL MODULO DI RETE
@@ -130,14 +130,14 @@ void loop() {
             orarioAggiorna();
         }
 
-        serverGestisci();
+        serverGestisci(); //gestisce i client
 
     } else {
 
         serverFerma();
     }
 
-    // 3) Lettura temperatura ogni INTERVALLO millisecondi
+    // 3) Lettura temperatura ogni INTERVALLO millisecondi (5000 ms)
     unsigned long adesso = millis();
 
     if (adesso - ultimoAggiornamento >= INTERVALLO) {
